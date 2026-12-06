@@ -7,6 +7,8 @@ import 'application_summary_screen.dart';
 import 'loan_calculator_service.dart';
 import 'models/loan_document.dart';
 import 'services/document_picker_service.dart';
+import 'services/document_check_service.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class DocumentsDisbursementScreen extends StatefulWidget {
   final LoanApplicationFlow? flow;
@@ -18,6 +20,10 @@ class DocumentsDisbursementScreen extends StatefulWidget {
   final DocumentPickerService? picker;
   final ValueChanged<List<SelectedLoanDocument>>? onReview;
 
+  /// Checks each selected file is the right kind of document. Defaults to the
+  /// cooperative's checker for live applications; previews and demos skip it.
+  final DocumentCheckService? checker;
+
   const DocumentsDisbursementScreen({
     super.key,
     this.flow,
@@ -28,6 +34,7 @@ class DocumentsDisbursementScreen extends StatefulWidget {
     this.collateralRequiredAbove = 200000,
     this.picker,
     this.onReview,
+    this.checker,
   });
 
   factory DocumentsDisbursementScreen.forFlow(LoanApplicationFlow flow) {
@@ -64,6 +71,43 @@ class _DocumentsDisbursementScreenState
   String? get _employerCertificationFileName =>
       _documents[LoanDocumentKind.employerCertification]?.name;
   String? get _otherFileName => _documents[LoanDocumentKind.supporting]?.name;
+  late final DocumentCheckService? _checker =
+      widget.flow?.previewOnly == true || _participantsDemo
+      ? null
+      : widget.checker ??
+            (dotenv.isInitialized ? DocumentCheckService() : null);
+
+  DocumentCheckResult? _checkFor(LoanDocumentKind kind) {
+    final document = _documents[kind];
+    if (_checker == null ||
+        document == null ||
+        !DocumentCheckService.isChecked(kind)) {
+      return null;
+    }
+    return documentCheckResults[document];
+  }
+
+  Future<void> _check(SelectedLoanDocument document) async {
+    final checker = _checker;
+    if (checker == null || !DocumentCheckService.isChecked(document.kind))
+      return;
+    setState(
+      () =>
+          documentCheckResults[document] = const DocumentCheckResult.checking(),
+    );
+    await checker.check(document);
+    if (mounted) setState(() {});
+  }
+
+  /// Files that still block review: being checked, rejected, or not checked.
+  List<String> get _checkBlockers => [
+    for (final entry in _documents.entries)
+      if (_checker != null &&
+          _isVisible(entry.key) &&
+          DocumentCheckService.isChecked(entry.key) &&
+          documentCheckResults[entry.value]?.passed != true)
+        entry.key.label,
+  ];
 
   @override
   void initState() {
@@ -73,7 +117,11 @@ class _DocumentsDisbursementScreenState
         DocumentPickerService(
           recoverInterruptedImages: widget.flow?.previewOnly != true,
         );
-    _recoverSelection();
+    _recoverSelection().then((_) {
+      for (final document in _documents.values.toList()) {
+        if (mounted && documentCheckResults[document] == null) _check(document);
+      }
+    });
   }
 
   Future<void> _recoverSelection() async {
@@ -151,8 +199,10 @@ class _DocumentsDisbursementScreenState
       if (mounted) setState(() => _choosingSource = false);
       if (source == null || !_active) return;
       final selected = await _picker.pick(kind, source);
-      if (_active && selected != null && _isVisible(kind))
+      if (_active && selected != null && _isVisible(kind)) {
         setState(() => _documents[kind] = selected);
+        _check(selected);
+      }
     } catch (failure) {
       if (mounted)
         setState(
@@ -195,7 +245,9 @@ class _DocumentsDisbursementScreenState
       (kind) => _isRequired(kind) && !_documents.containsKey(kind),
     );
     final previewOnly = widget.flow?.previewOnly ?? false;
-    final canReview = !_busy && (previewOnly || missing.isEmpty);
+    final checkBlockers = previewOnly ? const <String>[] : _checkBlockers;
+    final canReview =
+        !_busy && (previewOnly || (missing.isEmpty && checkBlockers.isEmpty));
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: _buildAppBar(),
@@ -228,6 +280,8 @@ class _DocumentsDisbursementScreenState
                 subtitle: 'Latest payslip (within 3 months)',
                 fileName: _payslipFileName,
                 document: _documents[LoanDocumentKind.payslip],
+                check: _checkFor(LoanDocumentKind.payslip),
+                onRetry: () => _check(_documents[LoanDocumentKind.payslip]!),
                 enabled: !_busy,
                 onUpload: () => _pickDocument(LoanDocumentKind.payslip),
                 onRemove: () =>
@@ -239,6 +293,8 @@ class _DocumentsDisbursementScreenState
                 subtitle: 'Government-issued photo ID',
                 fileName: _idFileName,
                 document: _documents[LoanDocumentKind.validId],
+                check: _checkFor(LoanDocumentKind.validId),
+                onRetry: () => _check(_documents[LoanDocumentKind.validId]!),
                 enabled: !_busy,
                 onUpload: () => _pickDocument(LoanDocumentKind.validId),
                 onRemove: () =>
@@ -259,6 +315,9 @@ class _DocumentsDisbursementScreenState
                   fileName: _collateralFileName,
                   isRequired: _isCollateralRequired,
                   document: _documents[LoanDocumentKind.collateral],
+                  check: _checkFor(LoanDocumentKind.collateral),
+                  onRetry: () =>
+                      _check(_documents[LoanDocumentKind.collateral]!),
                   enabled: !_busy,
                   onUpload: () => _pickDocument(LoanDocumentKind.collateral),
                   onRemove: () => setState(
@@ -274,6 +333,9 @@ class _DocumentsDisbursementScreenState
                 isRequired: true,
                 fileName: _employerCertificationFileName,
                 document: _documents[LoanDocumentKind.employerCertification],
+                check: _checkFor(LoanDocumentKind.employerCertification),
+                onRetry: () =>
+                    _check(_documents[LoanDocumentKind.employerCertification]!),
                 enabled: !_busy,
                 onUpload: () =>
                     _pickDocument(LoanDocumentKind.employerCertification),
@@ -321,6 +383,17 @@ class _DocumentsDisbursementScreenState
                   ),
                   child: Text(
                     '${previewOnly ? 'Missing in this draft' : 'Required before review'}: ${missing.map((kind) => kind.label).join(', ')}.',
+                    style: AppTheme.captionBold,
+                  ),
+                ),
+              if (!_busy && missing.isEmpty && checkBlockers.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppTheme.spacingM,
+                  ),
+                  child: Text(
+                    'Each document must be recognized before you continue. '
+                    'Waiting on: ${checkBlockers.join(', ')}.',
                     style: AppTheme.captionBold,
                   ),
                 ),
@@ -405,6 +478,8 @@ class UploadRequirementCard extends StatelessWidget {
   final VoidCallback? onRemove;
   final SelectedLoanDocument? document;
   final bool enabled;
+  final DocumentCheckResult? check;
+  final VoidCallback? onRetry;
 
   const UploadRequirementCard({
     super.key,
@@ -417,6 +492,8 @@ class UploadRequirementCard extends StatelessWidget {
     this.onRemove,
     this.document,
     this.enabled = true,
+    this.check,
+    this.onRetry,
   });
 
   @override
@@ -490,7 +567,12 @@ class UploadRequirementCard extends StatelessWidget {
                       fontWeight: FontWeight.w400,
                     ),
                   ),
-                  if (fileName != null)
+                  if (check != null)
+                    DocumentCheckStatusLine(
+                      check: check!,
+                      onRetry: enabled ? onRetry : null,
+                    )
+                  else if (fileName != null)
                     const Text(
                       'Tap card to replace',
                       style: AppTheme.captionRegular,
@@ -580,10 +662,88 @@ class PrimaryButton extends StatelessWidget {
           ),
         ),
         child: const Text(
-          'Continue to Review',
+          'Continue',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
     );
+  }
+}
+
+/// Shows whether a selected file was recognized as the required document.
+class DocumentCheckStatusLine extends StatelessWidget {
+  const DocumentCheckStatusLine({super.key, required this.check, this.onRetry});
+
+  final DocumentCheckResult check;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    switch (check.status) {
+      case DocumentCheckStatus.checking:
+        return const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 12,
+                height: 12,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Checking document…',
+                  style: AppTheme.captionRegular,
+                ),
+              ),
+            ],
+          ),
+        );
+      case DocumentCheckStatus.verified:
+        return const Padding(
+          padding: EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              Icon(Icons.verified, size: 14, color: AppTheme.primaryGreen),
+              SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  'Document recognized · Tap card to replace',
+                  style: TextStyle(
+                    color: AppTheme.primaryGreen,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      case DocumentCheckStatus.rejected:
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            '${check.message ?? 'This file does not match the requirement.'} Tap card to choose another file.',
+            style: const TextStyle(
+              color: AppTheme.danger,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        );
+      case DocumentCheckStatus.unavailable:
+        return Row(
+          children: [
+            Expanded(
+              child: Text(
+                check.message ?? 'The document could not be checked.',
+                style: const TextStyle(color: Color(0xFFB26A00), fontSize: 12),
+              ),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        );
+    }
   }
 }

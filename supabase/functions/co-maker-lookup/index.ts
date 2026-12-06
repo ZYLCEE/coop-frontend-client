@@ -21,14 +21,35 @@ const unavailable = () =>
 const notFound = () =>
   respond({ error: 'Member not found or unavailable.' }, 404)
 
-function normalizeMemberName(value: unknown): { firstName: string; lastName: string } | null {
+function normalizeNameParts(value: unknown): string[] {
+  if (typeof value !== 'string') return []
+  return value.normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter(Boolean)
+}
+
+function normalizeMemberName(value: unknown): string[] | null {
   if (typeof value !== 'string') return null
   const normalized = value.trim().replace(/\s+/g, ' ')
-  const parts = normalized.split(' ')
+  const parts = normalizeNameParts(normalized)
   if (parts.length < 2 || normalized.length > 200) return null
+  return parts
+}
 
-  // Account creation stores every name part except the final surname in first_name.
-  return { firstName: parts.slice(0, -1).join(' '), lastName: parts.at(-1)! }
+function matchesMemberName(inputParts: string[], firstName: unknown, lastName: unknown): boolean {
+  const firstParts = normalizeNameParts(firstName)
+  const lastParts = normalizeNameParts(lastName)
+  const storedParts = [...firstParts, ...lastParts]
+  if (!firstParts.length || !lastParts.length) return false
+  if (inputParts.length === storedParts.length && inputParts.every((part, index) => {
+    const stored = storedParts[index]
+    return part === stored || part.length === 1 && stored.startsWith(part)
+  })) return true
+
+  // Some older profiles store only first and last names while the member enters
+  // a middle name/initial. In that shape, compare the recorded first and last
+  // names and allow the unrecorded middle tokens between them.
+  return firstParts.length === 1 && lastParts.length === 1 && inputParts.length > 2 &&
+    inputParts[0] === firstParts[0] && inputParts.at(-1) === lastParts[0]
 }
 
 function escapeLikeTerm(value: string): string {
@@ -68,8 +89,8 @@ serve(async (request) => {
     return respond({ error: 'Invalid request.' }, 400)
   }
 
-  const memberName = normalizeMemberName((body as JsonObject).name)
-  if (!memberName) {
+  const memberNameParts = normalizeMemberName((body as JsonObject).name)
+  if (!memberNameParts) {
     return respond({ error: 'Enter the full member name.' }, 400)
   }
 
@@ -110,7 +131,7 @@ serve(async (request) => {
       return respond({ error: 'Too many member lookups. Please try again in 15 minutes.' }, 429)
     }
 
-    let candidates: Array<{
+    const candidates: Array<{
       id: string
       user_id: string | null
       member_id: string | null
@@ -118,38 +139,23 @@ serve(async (request) => {
       last_name: string | null
       status: string | null
     }> = []
-    // Check the current account-creation name shape first, plus the older
-    // first-token/remaining-surname shape for accounts created before it.
-    const nameParts = memberName!.firstName.split(' ')
-    const nameShapes = [
-      memberName!,
-      {
-        firstName: nameParts[0],
-        lastName: [nameParts.slice(1).join(' '), memberName!.lastName].filter(Boolean).join(' '),
-      },
-    ].filter((shape, index, shapes) =>
-      shapes.findIndex((other) =>
-        other.firstName.toLocaleLowerCase() === shape.firstName.toLocaleLowerCase() &&
-        other.lastName.toLocaleLowerCase() === shape.lastName.toLocaleLowerCase()
-      ) === index
-    )
+    const firstNamePrefix = `${escapeLikeTerm(memberNameParts[0])}%`
+    const lastNameSuffix = `%${escapeLikeTerm(memberNameParts.at(-1)!)}`
+    const { data: possibleMembers, error: lookupError } = await admin
+      .from('members')
+      .select('id, user_id, member_id, first_name, last_name, status')
+      .eq('status', 'active')
+      .not('user_id', 'is', null)
+      .ilike('first_name', firstNamePrefix)
+      .ilike('last_name', lastNameSuffix)
+      .limit(100)
 
-    const lookupResults = await Promise.all(nameShapes.map((shape) =>
-      admin
-        .from('members')
-        .select('id, user_id, member_id, first_name, last_name, status')
-        .eq('status', 'active')
-        .not('user_id', 'is', null)
-        .ilike('first_name', escapeLikeTerm(shape.firstName))
-        .ilike('last_name', escapeLikeTerm(shape.lastName))
-        .limit(2)
-    ))
-
-    if (lookupResults.some(({ error }) => error)) return unavailable()
-    const candidateById = new Map(
-      lookupResults.flatMap(({ data }) => (data ?? []).map((candidate) => [candidate.id, candidate] as const)),
-    )
-    candidates = [...candidateById.values()]
+    if (lookupError) return unavailable()
+    for (const candidate of possibleMembers ?? []) {
+      if (matchesMemberName(memberNameParts, candidate.first_name, candidate.last_name)) {
+        candidates.push(candidate)
+      }
+    }
 
     if (candidates.length === 0) return notFound()
     if (candidates.length > 1) {

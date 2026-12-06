@@ -157,7 +157,7 @@ class _DemoLoanConsentScreenState extends State<DemoLoanConsentScreen> {
             onChanged: (value) => setState(() => _acknowledged = value),
           ),
           _DemoButton(
-            label: 'Continue to Verification',
+            label: 'Continue',
             onPressed: _acknowledged ? () => _verifyBorrower(revision) : null,
           ),
         ] else ...[
@@ -539,7 +539,7 @@ class _ParticipantAgreementReviewScreenState
             onChanged: (value) => setState(() => _acknowledged = value),
           ),
           _DemoButton(
-            label: 'Continue to Consent',
+            label: 'Continue',
             onPressed: _acknowledged ? _verify : null,
           ),
           TextButton(onPressed: _decline, child: const Text('Decline Request')),

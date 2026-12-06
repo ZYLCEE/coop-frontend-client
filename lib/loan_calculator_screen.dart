@@ -228,7 +228,7 @@ class _LoanCalculatorScreenState extends State<LoanCalculatorScreen> {
                 const SizedBox(height: AppTheme.spacingXL),
                 PrimaryButton(
                   label: widget.flow.hasParticipantsStep
-                      ? 'Continue to Participants'
+                      ? 'Continue'
                       : 'Apply Now',
                   onPressed: _blockedLoanTypes.contains(_draft.loanType)
                       ? null

@@ -77,7 +77,9 @@ class LoanDocumentUploadService {
       final saved = await _client
           .from('loan_documents')
           .select('kind,storage_path,original_name,content_type,size_bytes')
-          .eq('loan_application_id', existing['id']);
+          .eq('loan_application_id', existing['id'])
+          // Registered by the server from the co-maker invitation.
+          .neq('kind', 'coMakerId');
       final kinds = saved.map((row) => row['kind']).toSet();
       if (existing['member_id'] == member['id'] &&
           existing['loan_type'] == type &&

@@ -35,6 +35,7 @@ class QuickAccessController extends ChangeNotifier {
   bool hasSession = false;
   bool locked = false;
   bool busy = false;
+  bool unlocking = false;
   bool requiresPasswordChange = false;
   bool redirectToStart = false;
   String? userId;
@@ -92,6 +93,7 @@ class QuickAccessController extends ChangeNotifier {
     ready = true;
     locked = false;
     busy = false;
+    unlocking = false;
     requiresPasswordChange = mustChangePassword;
     redirectToStart = false;
     error = null;
@@ -131,6 +133,7 @@ class QuickAccessController extends ChangeNotifier {
     method = QuickAccessMethod.none;
     locked = true;
     busy = false;
+    unlocking = false;
     requiresPasswordChange = false;
     redirectToStart = true;
     loginMessage = message;
@@ -153,6 +156,7 @@ class QuickAccessController extends ChangeNotifier {
       _requireLogin('Sign in with your Member ID and password.');
     } catch (_) {
       busy = false;
+      unlocking = false;
       error = 'Unable to switch to password login. Please try again.';
       notifyListeners();
     }
@@ -196,6 +200,7 @@ class QuickAccessController extends ChangeNotifier {
     final expectedUser = userId!;
     final generation = _generation;
     busy = true;
+    unlocking = true;
     error = null;
     notifyListeners();
     try {
@@ -241,6 +246,7 @@ class QuickAccessController extends ChangeNotifier {
     } finally {
       if (generation == _generation) {
         busy = false;
+        unlocking = false;
         notifyListeners();
       }
     }

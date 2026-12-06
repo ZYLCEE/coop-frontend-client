@@ -250,7 +250,7 @@ class _BorrowerCoMakerInvitationScreenState
                 ElevatedButton(
                   onPressed: _busy ? null : _continueToSubmission,
                   style: _loanActionButtonStyle(enabled: !_busy),
-                  child: const Text('Continue to Loan Submission'),
+                  child: const Text('Continue'),
                 )
               else if (_status == 'rejected')
                 ElevatedButton(
@@ -291,7 +291,7 @@ class _BorrowerCoMakerInvitationScreenState
                   ),
                   child: _busy
                       ? const CircularProgressIndicator()
-                      : const Text('Continue to Co-Maker Invitation'),
+                      : const Text('Continue'),
                 ),
               ],
             ],

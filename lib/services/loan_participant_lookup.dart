@@ -65,7 +65,7 @@ class SupabaseLoanParticipantLookup implements LoanParticipantLookup {
     try {
       response = await _client.functions.invoke(
         'co-maker-lookup',
-        body: {'name': name.trim()},
+        body: {'name': name},
       );
     } on FunctionException catch (exception) {
       final details = exception.details;
@@ -100,9 +100,14 @@ class SupabaseLoanParticipantLookup implements LoanParticipantLookup {
         'Member lookup is temporarily unavailable. Please try again.',
       );
     }
+    if (response.status == 404) {
+      throw const LoanParticipantLookupException(
+        'No active member was found. Check the full member name.',
+      );
+    }
     if (response.status != 200 || response.data is! Map) {
       throw const LoanParticipantLookupException(
-        'Member lookup is unavailable. Confirm the staging function is deployed.',
+        'Member lookup is unavailable. Confirm the lookup function is deployed.',
       );
     }
 
@@ -112,7 +117,7 @@ class SupabaseLoanParticipantLookup implements LoanParticipantLookup {
         payload['eligibilityStatus'] != 'pending_policy' ||
         payload['submissionAllowed'] != false) {
       throw const LoanParticipantLookupException(
-        'The staging lookup returned an unexpected response.',
+        'The member lookup returned an unexpected response.',
       );
     }
 
@@ -121,7 +126,7 @@ class SupabaseLoanParticipantLookup implements LoanParticipantLookup {
     final candidateName = candidateData['name'];
     if (memberId is! String || candidateName is! String) {
       throw const LoanParticipantLookupException(
-        'The staging lookup returned incomplete member information.',
+        'The member lookup returned incomplete member information.',
       );
     }
 

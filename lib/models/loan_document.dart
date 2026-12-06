@@ -8,6 +8,11 @@ enum LoanDocumentKind {
   collateral,
   employerCertification,
   supporting,
+
+  /// The co-maker's valid ID. Uploaded with the co-maker invitation and
+  /// registered as an application document on submission, so it is checked
+  /// automatically and can be replaced like other documents.
+  coMakerId,
 }
 
 enum DocumentSource { camera, gallery, files }
@@ -17,7 +22,8 @@ extension LoanDocumentLabels on LoanDocumentKind {
     required double amount,
     double collateralRequiredAbove = legacyCollateralRequiredAbove,
   }) =>
-      this != LoanDocumentKind.collateral || amount > collateralRequiredAbove;
+      this != LoanDocumentKind.coMakerId &&
+      (this != LoanDocumentKind.collateral || amount > collateralRequiredAbove);
 
   bool isRequiredFor({
     required double amount,
@@ -28,6 +34,7 @@ extension LoanDocumentLabels on LoanDocumentKind {
       amount > collateralRequiredAbove,
     LoanDocumentKind.employerCertification => true,
     LoanDocumentKind.supporting => false,
+    LoanDocumentKind.coMakerId => false,
   };
 
   String get label => switch (this) {
@@ -36,6 +43,7 @@ extension LoanDocumentLabels on LoanDocumentKind {
     LoanDocumentKind.collateral => 'Collateral Document',
     LoanDocumentKind.employerCertification => 'Employer Certification',
     LoanDocumentKind.supporting => 'Other Supporting Document',
+    LoanDocumentKind.coMakerId => 'Co-maker Valid ID',
   };
 }
 

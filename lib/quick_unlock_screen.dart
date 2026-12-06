@@ -99,6 +99,9 @@ class _QuickUnlockScreenState extends State<QuickUnlockScreen> {
       builder: (context, _) {
         final controller = widget.controller;
         final biometric = controller.method == QuickAccessMethod.biometric;
+        if (controller.unlocking) {
+          return const _QuickUnlockLoadingScreen();
+        }
         return PopScope(
           canPop: false,
           child: Scaffold(
@@ -186,4 +189,73 @@ class _QuickUnlockScreenState extends State<QuickUnlockScreen> {
       },
     );
   }
+}
+
+class _QuickUnlockLoadingScreen extends StatelessWidget {
+  const _QuickUnlockLoadingScreen();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+    backgroundColor: Color(0xFF1A5E38),
+    body: SafeArea(
+      child: Center(
+        child: Padding(
+          padding: EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 148,
+                height: 148,
+                child: Image(image: AssetImage('assets/csucc-logo.png')),
+              ),
+              SizedBox(height: 20),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'CSUCC ',
+                      style: TextStyle(color: Color(0xFFFFD817)),
+                    ),
+                    TextSpan(
+                      text: 'ERMPC',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+              ),
+              SizedBox(height: 28),
+              SizedBox(
+                width: 34,
+                height: 34,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Colors.white,
+                  backgroundColor: Color(0x665E9F66),
+                ),
+              ),
+              SizedBox(height: 18),
+              Text(
+                'Unlocking your account…',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Please wait while we securely restore your session.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFFDCEDE2), fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }

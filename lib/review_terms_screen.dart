@@ -153,9 +153,7 @@ class _ReviewTermsScreenState extends State<ReviewTermsScreen> {
               const SizedBox(height: AppTheme.spacingXL),
               PrimaryButton(
                 isEnabled: _isValidated,
-                label: widget.flow.requireCoMaker
-                    ? 'Continue to Agreement Preview'
-                    : 'Continue to Email Verification',
+                label: 'Continue',
                 onPressed: _isValidated
                     ? () {
                         widget.flow.draft.consent = _consent;

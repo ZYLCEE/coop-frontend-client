@@ -9,15 +9,24 @@ import 'loan_application_flow.dart';
 import 'models/loan_document.dart';
 import 'models/loan_participant.dart';
 import 'responsive.dart';
+import 'services/document_check_service.dart';
 import 'services/document_picker_service.dart';
 import 'services/loan_participant_lookup.dart';
 import 'widgets/loan_progress_indicator.dart';
 
 class LoanParticipantsScreen extends StatefulWidget {
-  const LoanParticipantsScreen({super.key, required this.flow, this.lookup});
+  const LoanParticipantsScreen({
+    super.key,
+    required this.flow,
+    this.lookup,
+    this.checker,
+  });
 
   final LoanApplicationFlow flow;
   final LoanParticipantLookup? lookup;
+
+  /// Confirms the co-maker ID file is an ID before the member can continue.
+  final DocumentCheckService? checker;
 
   @override
   State<LoanParticipantsScreen> createState() => _LoanParticipantsScreenState();
@@ -30,6 +39,40 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
   String? _lookupError;
   String? _documentError;
   late final DocumentPickerService _documentPicker = DocumentPickerService();
+  late final DocumentCheckService? _checker =
+      widget.checker ??
+      (widget.flow.canUseLiveSubmission && dotenv.isInitialized
+          ? DocumentCheckService()
+          : null);
+
+  @override
+  void initState() {
+    super.initState();
+    final restored = _participants.coMakerIdDocument;
+    if (restored != null && documentCheckResults[restored] == null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _checkCoMakerId(restored),
+      );
+    }
+  }
+
+  DocumentCheckResult? get _coMakerIdCheck {
+    final document = _participants.coMakerIdDocument;
+    return _checker == null || document == null
+        ? null
+        : documentCheckResults[document];
+  }
+
+  Future<void> _checkCoMakerId(SelectedLoanDocument document) async {
+    final checker = _checker;
+    if (checker == null || !mounted) return;
+    setState(
+      () =>
+          documentCheckResults[document] = const DocumentCheckResult.checking(),
+    );
+    await checker.check(document, kind: LoanDocumentKind.coMakerId);
+    if (mounted) setState(() {});
+  }
 
   LoanParticipantsDraft get _participants =>
       widget.flow.draft.participants ??= LoanParticipantsDraft();
@@ -135,6 +178,7 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
             ..coMakerIdDocument = document
             ..coMakerIdDocumentPath = null;
         });
+        _checkCoMakerId(document);
       }
     } catch (error) {
       if (mounted) setState(() => _documentError = _documentMessage(error));
@@ -169,6 +213,21 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
         widget.flow.requireCoMaker &&
         _participants.coMakerIdDocument == null) {
       setState(() => _documentError = 'Attach the co-maker ID document.');
+      return;
+    }
+    final idCheck = _coMakerIdCheck;
+    if (_checker != null &&
+        _participants.coMakerIdDocument != null &&
+        idCheck?.passed != true) {
+      setState(
+        () => _documentError = switch (idCheck?.status) {
+          DocumentCheckStatus.checking ||
+          null => 'Wait for the co-maker ID check to finish.',
+          DocumentCheckStatus.rejected =>
+            "Choose a clear photo or PDF of the co-maker's valid ID.",
+          _ => 'The co-maker ID could not be checked. Tap Retry.',
+        },
+      );
       return;
     }
     widget.flow.push(
@@ -350,6 +409,12 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
                           ],
                         ),
                       ),
+                      if (_coMakerIdCheck case final check?)
+                        DocumentCheckStatusLine(
+                          check: check,
+                          onRetry: () =>
+                              _checkCoMakerId(participants.coMakerIdDocument!),
+                        ),
                       const SizedBox(height: AppTheme.spacingS),
                       Text(
                         candidate?.isVerifiedMember == true
@@ -478,7 +543,7 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
                       ),
                     ),
                     child: const Text(
-                      'Continue to Documents',
+                      'Continue',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
