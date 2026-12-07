@@ -166,37 +166,28 @@ class LoanSubmissionReadiness {
               ? LoanReadinessStatus.demoConfirmed
               : LoanReadinessStatus.incomplete,
         ),
-        _item(
-          'Co-maker selection',
-          !snapshot.requireCoMaker
-              ? LoanReadinessStatus.complete
-              : localPreview
-              ? LoanReadinessStatus.pendingBackend
-              : _completion(hasCoMaker),
-          snapshot.requireCoMaker ? null : 'The current workflow does not require a co-maker.',
-        ),
-        _item(
-          'Co-maker eligibility',
-          snapshot.requireCoMaker
-              ? LoanReadinessStatus.pendingBackend
-              : LoanReadinessStatus.complete,
-          snapshot.requireCoMaker ? null : 'The current workflow does not require a co-maker.',
-        ),
-        _item(
-          'Co-Maker',
-          !snapshot.requireCoMaker
-              ? LoanReadinessStatus.complete
-              : localPreview
-              ? LoanReadinessStatus.pendingBackend
-              : coMakerConfirmed
-              ? LoanReadinessStatus.demoConsentRecorded
-              : activeSession &&
-                    coMakerDecision == DemoCoMakerDecision.declined &&
-                    hasCoMaker
-              ? LoanReadinessStatus.declined
-              : LoanReadinessStatus.incomplete,
-          snapshot.requireCoMaker ? null : 'The current workflow does not require a co-maker.',
-        ),
+        // Co-maker rows appear only for Associate Members.
+        if (snapshot.requireCoMaker) ...[
+          _item(
+            'Co-maker selection',
+            localPreview
+                ? LoanReadinessStatus.pendingBackend
+                : _completion(hasCoMaker),
+          ),
+          _item('Co-maker eligibility', LoanReadinessStatus.pendingBackend),
+          _item(
+            'Co-Maker',
+            localPreview
+                ? LoanReadinessStatus.pendingBackend
+                : coMakerConfirmed
+                ? LoanReadinessStatus.demoConsentRecorded
+                : activeSession &&
+                      coMakerDecision == DemoCoMakerDecision.declined &&
+                      hasCoMaker
+                ? LoanReadinessStatus.declined
+                : LoanReadinessStatus.incomplete,
+          ),
+        ],
         _item(
           'Authenticated consent and agreement version',
           LoanReadinessStatus.pendingBackend,

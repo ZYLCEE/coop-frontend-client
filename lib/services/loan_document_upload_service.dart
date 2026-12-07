@@ -41,7 +41,7 @@ class LoanDocumentUploadService {
           'p_promissory_note_version':
               LoanConsentSubmission.promissoryNoteVersion,
           'p_promissory_note_text': consent.promissoryNoteText,
-          'p_terms_version': LoanConsentSubmission.termsVersion,
+          'p_terms_version': consent.acceptedTermsVersion,
           'p_witness_names': consent.normalizedWitnessNames,
         },
       );

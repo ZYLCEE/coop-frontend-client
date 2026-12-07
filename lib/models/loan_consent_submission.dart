@@ -6,10 +6,22 @@ class LoanConsentSubmission {
     required this.promissoryNoteText,
     required this.informationCertified,
     this.witnessNames = const [],
+    this.withCoMaker = true,
   });
 
+  /// Terms shown to Associate Members, including the co-maker clauses.
   static const termsVersion = 'csucc-loan-terms-2026-11-12-v1';
+
+  /// Terms shown to Regular Members, who have no co-maker.
+  static const regularTermsVersion = 'csucc-loan-terms-2026-12-07-regular-v1';
   static const promissoryNoteVersion = 'csucc-promissory-note-2026-11-14-v1';
+
+  /// Whether the member reviewed the terms that include a co-maker.
+  final bool withCoMaker;
+
+  /// The version of the exact terms the member reviewed and accepted.
+  String get acceptedTermsVersion =>
+      withCoMaker ? termsVersion : regularTermsVersion;
   final bool termsAccepted;
   final bool promissoryNoteAccepted;
   final String promissoryNoteText;

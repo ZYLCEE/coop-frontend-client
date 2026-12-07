@@ -5,6 +5,7 @@ import 'app_theme.dart';
 import 'notification_bell_action.dart';
 import 'models/loan_document.dart';
 import 'services/document_center_service.dart';
+import 'services/document_check_service.dart';
 import 'services/document_picker_service.dart';
 
 class DocumentsScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class DocumentsScreen extends StatefulWidget {
 
 class _DocumentsScreenState extends State<DocumentsScreen> {
   final service = DocumentCenterService();
+  final checker = DocumentCheckService();
   List<DocumentRow> submissions = [], shared = [], corrections = [];
   bool loading = true, busy = false;
   String? error;
@@ -99,6 +101,23 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         DocumentSource.files,
       );
       if (file == null || !mounted) return;
+      // Same check as when applying: only a recognizable document of the
+      // requested kind can be submitted.
+      if (DocumentCheckService.isChecked(kind)) {
+        message('Checking document…');
+        final check = await checker.check(file, kind: kind);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        if (!check.passed) {
+          message(
+            check.status == DocumentCheckStatus.rejected
+                ? '${check.message ?? 'This file does not match the requirement.'} Choose another file.'
+                : '${check.message ?? 'The document could not be checked.'} Try again.',
+          );
+          return;
+        }
+      }
+      if (!mounted) return;
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -338,12 +357,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
   Widget correctionCard(DocumentRow item) {
     final applicationId = item['applicationId']?.toString();
-    final applicationDocuments = submissions
-        .where((document) {
-          final application = document['loan_applications'] as Map?;
-          return application?['application_id'] == applicationId;
-        })
-        .toList();
+    final applicationDocuments = submissions.where((document) {
+      final application = document['loan_applications'] as Map?;
+      return application?['application_id'] == applicationId;
+    }).toList();
     final documentsByKind = {
       for (final document in applicationDocuments)
         document['kind']?.toString(): document,

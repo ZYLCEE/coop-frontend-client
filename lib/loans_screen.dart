@@ -958,26 +958,32 @@ class _LoansScreenState extends State<LoansScreen> with WidgetsBindingObserver {
     'pending' => 'Pending',
     'approved' => 'Approved',
     'rejected' => 'Rejected',
+    'cancelled' => 'Cancelled',
     'overdue' => 'Overdue',
     _ => status,
   };
 
+  // A cancelled application keeps its last workflow stage; show the outcome.
   String _applicationProgressLabel(
     String? workflowStage,
     String? reviewStage,
     String fallback,
-  ) => switch (workflowStage?.toLowerCase()) {
-    'not_started' || 'needs_verification' => 'Initial Review',
-    'ready_for_committee' || 'crecom_review' => 'CRECOM Review',
-    'ready_for_bod' || 'bod_review' => 'BOD Review',
-    'ready_for_final' => 'Final Review',
-    'review_attention' =>
-      reviewStage?.toUpperCase() == 'BOD' ? 'BOD Review' : 'CRECOM Review',
-    'final_approved' => 'Approved',
-    'final_rejected' => 'Rejected',
-    'returned_for_requirements' => 'Returned',
-    _ => fallback,
-  };
+  ) => fallback == 'Cancelled'
+      ? fallback
+      : switch (workflowStage?.toLowerCase()) {
+          'not_started' || 'needs_verification' => 'Initial Review',
+          'ready_for_committee' || 'crecom_review' => 'CRECOM Review',
+          'ready_for_bod' || 'bod_review' => 'BOD Review',
+          'ready_for_final' => 'Final Review',
+          'review_attention' =>
+            reviewStage?.toUpperCase() == 'BOD'
+                ? 'BOD Review'
+                : 'CRECOM Review',
+          'final_approved' => 'Approved',
+          'final_rejected' => 'Rejected',
+          'returned_for_requirements' => 'Returned',
+          _ => fallback,
+        };
 
   Color _getStatusColor(String? status) {
     switch (status) {
@@ -1116,6 +1122,7 @@ class _LoansScreenState extends State<LoansScreen> with WidgetsBindingObserver {
     int priority(Map<String, dynamic> loan) {
       final status = LoanEligibility.statusFor(loan).toLowerCase();
       final workflowStage = loan['_workflow_stage']?.toString().toLowerCase();
+      if (status == 'cancelled') return 2;
 
       // The member-facing card uses workflow stage for pending review labels
       // such as Initial Review, CRECOM Review, and BOD Review. Keep those
@@ -1923,6 +1930,7 @@ class _ApplicationProgressTimeline extends StatelessWidget {
     final stage = workflowStage?.toLowerCase();
     final rejected = normalized == 'rejected' || stage == 'final_rejected';
     final finalRejected = stage == 'final_rejected';
+    final cancelled = normalized == 'cancelled';
     final reason = rejectionReason?.trim();
     final reasonText = reason == null || reason.isEmpty
         ? rejectionReasonLookupFailed
@@ -1958,17 +1966,23 @@ class _ApplicationProgressTimeline extends StatelessWidget {
         icon: Icons.check,
       ),
       _ApplicationProgressStage(
-        title: rejected && !finalRejected
+        title: cancelled
+            ? 'Application Cancelled'
+            : rejected && !finalRejected
             ? 'Application Rejected'
             : returned
             ? 'Returned for Correction'
             : 'Initial Requirements Review',
-        description: rejected && !finalRejected
+        description: cancelled
+            ? 'A requested document was not replaced within 3 days, so this application was cancelled. You may submit a new application at any time.'
+            : rejected && !finalRejected
             ? 'The cooperative did not approve this application. $reasonText'
             : returned
             ? 'Corrections are required before the application can continue.'
             : 'The cooperative checks your application documents and requirements.',
-        icon: rejected
+        icon: cancelled
+            ? Icons.close
+            : rejected
             ? (finalRejected
                   ? Icons.assignment_turned_in_outlined
                   : Icons.close)

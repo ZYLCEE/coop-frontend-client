@@ -138,8 +138,8 @@ class _ProfileConfirmationScreenState extends State<ProfileConfirmationScreen> {
                   !_membershipTypeConfigured
                       ? 'Confirm your membership type before continuing.'
                       : _flow.requireCoMaker
-                      ? 'Both Regular and Associate Members must verify a co-maker and collect their consent.'
-                      : 'Co-maker consent is required for both membership types. Witness names are also collected during the application.',
+                      ? 'As an Associate Member, you need a co-maker and two witnesses.'
+                      : 'As a Regular Member, you need two witnesses.',
                   textAlign: TextAlign.center,
                   style: AppTheme.captionRegular,
                 ),

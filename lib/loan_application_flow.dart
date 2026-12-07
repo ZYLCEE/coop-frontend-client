@@ -68,8 +68,10 @@ class LoanApplicationFlow {
       RegExp(r'\s+'),
       ' ',
     );
+    // Regular Members need two witnesses only. Associate Members need a
+    // co-maker and two witnesses.
     if (normalized == 'regular' || normalized == 'regular member') {
-      _draft?.requireCoMaker = true;
+      _draft?.requireCoMaker = false;
       return true;
     }
     if (normalized == 'associate' || normalized == 'associate member') {

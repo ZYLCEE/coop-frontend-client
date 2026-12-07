@@ -1644,7 +1644,11 @@ void main() {
 
         expect(find.byType(ProfileConfirmationScreen), findsOneWidget);
         expect(find.text('Test Borrower'), findsOneWidget);
-        expect(find.textContaining('Verify a co-maker'), findsOneWidget);
+        expect(
+          find.textContaining('As a Regular Member, you need two witnesses.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('co-maker'), findsNothing);
         expect(tester.takeException(), isNull);
 
         await tester.ensureVisible(find.byType(Checkbox));
@@ -1657,7 +1661,9 @@ void main() {
             .widget<LoanCalculatorScreen>(find.byType(LoanCalculatorScreen))
             .flow;
         expect(flow.previewOnly, isFalse);
-        expect(flow.requireCoMaker, isTrue);
+        // Regular Members need two witnesses only, no co-maker.
+        expect(flow.requireCoMaker, isFalse);
+        expect(flow.requireWitnesses, isTrue);
         expect(flow.canUseLiveSubmission, isTrue);
         expect(flow.draft.applicant?['member_id'], 'MEM-001');
         expect(find.text('Continue to Participants'), findsOneWidget);
@@ -1669,6 +1675,25 @@ void main() {
       },
     );
   }
+
+  test('Only Associate Members need a co-maker; everyone gives witnesses', () {
+    final flow = LoanApplicationFlow(
+      LoanType.regular,
+      client,
+      requireCoMaker: true,
+      requireWitnesses: true,
+    );
+    addTearDown(() => flow.close(removeRoutes: false));
+    expect(flow.configureCoMakerRequirement('Regular'), isTrue);
+    expect(flow.requireCoMaker, isFalse);
+    expect(flow.configureCoMakerRequirement(' associate  MEMBER '), isTrue);
+    expect(flow.requireCoMaker, isTrue);
+    expect(flow.configureCoMakerRequirement('regular member'), isTrue);
+    expect(flow.requireCoMaker, isFalse);
+    expect(flow.hasParticipantsStep, isTrue);
+    expect(flow.configureCoMakerRequirement('honorary'), isFalse);
+    expect(flow.configureCoMakerRequirement(null), isFalse);
+  });
 
   testWidgets('Preview flow cannot send OTP through the legacy screen', (
     tester,

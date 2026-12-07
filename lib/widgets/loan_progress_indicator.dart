@@ -77,7 +77,7 @@ class LoanProgressIndicator extends StatelessWidget {
               ? 'Updated application review'
               : participantsDemo
               ? 'Participant selection demo'
-              : 'Co-maker consent workflow',
+              : 'Participants and consent workflow',
           style: AppTheme.captionBold,
         ),
         const SizedBox(height: AppTheme.spacingS),

@@ -283,8 +283,10 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
                   hasParticipants: widget.flow.hasParticipantsStep,
                 ),
                 const SizedBox(height: AppTheme.spacingL),
-                const Text(
-                  'Co-Maker and Witness Information',
+                Text(
+                  showCoMaker
+                      ? 'Co-Maker and Witness Information'
+                      : 'Witness Information',
                   style: AppTheme.headingBold,
                 ),
                 const SizedBox(height: AppTheme.spacingS),
@@ -294,8 +296,8 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
                       : widget.flow.participantsDemo
                       ? 'Identify one co-maker and up to two witnesses for this practice draft. Use fictional witness names.'
                       : showCoMaker
-                      ? 'Regular and Associate Members must verify an active co-maker, who must accept the invitation before submission. Add two different witness names.'
-                      : 'A co-maker is required for both Regular and Associate Members. Add two different witness names.',
+                      ? 'Associate Members must verify an active co-maker, who must accept the invitation before submission. Add two different witness names.'
+                      : 'Add two different witness names.',
                   style: AppTheme.bodyRegular,
                 ),
                 const SizedBox(height: AppTheme.spacingL),
@@ -468,11 +470,6 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
                   ]),
                 const SizedBox(height: AppTheme.spacingL),
                 _card('Witnesses', [
-                  if (!showCoMaker)
-                    const Text(
-                      'A co-maker is required for both Regular and Associate Members.',
-                      style: AppTheme.captionRegular,
-                    ),
                   const Text(
                     'Enter two different witness names. They will be recorded with your OTP-confirmed agreement.',
                     style: AppTheme.captionRegular,
@@ -506,15 +503,15 @@ class _LoanParticipantsScreenState extends State<LoanParticipantsScreen> {
                 ]),
                 const SizedBox(height: AppTheme.spacingL),
                 _card('Participant Summary', [
-                  Text(
-                    candidate == null
-                        ? showCoMaker
-                              ? 'Co-Maker: Not Verified'
-                              : 'Co-Maker: Not Required'
-                        : widget.flow.participantsDemo
-                        ? 'Co-Maker: Selected for demo'
-                        : 'Co-Maker: ${candidate.name}',
-                  ),
+                  // Co-makers are only for Associate Members.
+                  if (showCoMaker)
+                    Text(
+                      candidate == null
+                          ? 'Co-Maker: Not Verified'
+                          : widget.flow.participantsDemo
+                          ? 'Co-Maker: Selected for demo'
+                          : 'Co-Maker: ${candidate.name}',
+                    ),
                   Text(
                     firstWitness.isEmpty
                         ? 'Witness 1: Not Identified'

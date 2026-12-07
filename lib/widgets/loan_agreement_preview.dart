@@ -62,15 +62,13 @@ class LoanParticipantReviewCard extends StatelessWidget {
           style: AppTheme.captionBold,
         ),
         const SizedBox(height: AppTheme.spacingM),
-        const Text('Co-Maker', style: AppTheme.bodyBold),
-        if (coMaker == null)
-          Text(
-            snapshot.requireCoMaker
-                ? 'No selection'
-                : 'Not required by the current workflow',
-            style: AppTheme.bodyRegular,
-          )
-        else ...[
+        // Co-makers are only for Associate Members.
+        if (snapshot.requireCoMaker || coMaker != null)
+          const Text('Co-Maker', style: AppTheme.bodyBold),
+        if (coMaker == null) ...[
+          if (snapshot.requireCoMaker)
+            const Text('No selection', style: AppTheme.bodyRegular),
+        ] else ...[
           Text(
             '${coMaker.name} (${coMaker.memberId})',
             style: AppTheme.bodyRegular,
@@ -270,12 +268,12 @@ class LoanAgreementPreview extends StatelessWidget {
         ],
       ),
       const SizedBox(height: AppTheme.spacingL),
-      const LoanReviewSection(
+      LoanReviewSection(
         title: 'Outstanding Certifications and Formalities',
         children: [
-          Text('Employer Certification', style: AppTheme.bodyBold),
+          const Text('Employer Certification', style: AppTheme.bodyBold),
           Text(
-            'Required: upload a clear image or PDF of the signed Employer Certification. An authorized employer representative certifies the borrower/co-maker signatures, employment and service, leave/charge/retirement status, loan standing, and the borrower’s current net take-home pay.',
+            'Required: upload a clear image or PDF of the signed Employer Certification. An authorized employer representative certifies the ${snapshot.requireCoMaker ? 'borrower/co-maker signatures' : 'borrower signature'}, employment and service, leave/charge/retirement status, loan standing, and the borrower’s current net take-home pay.',
             style: AppTheme.bodyRegular,
           ),
           const SizedBox(height: AppTheme.spacingS),
@@ -284,9 +282,11 @@ class LoanAgreementPreview extends StatelessWidget {
             'Optional additional files may be uploaded separately.',
             style: AppTheme.bodyRegular,
           ),
-          SizedBox(height: AppTheme.spacingM),
+          const SizedBox(height: AppTheme.spacingM),
           Text(
-            'Borrower and co-maker signatures, separate witness attestations, and notarial acknowledgment remain pending.',
+            snapshot.requireCoMaker
+                ? 'Borrower and co-maker signatures, separate witness attestations, and notarial acknowledgment remain pending.'
+                : 'Borrower signature, separate witness attestations, and notarial acknowledgment remain pending.',
             style: AppTheme.bodyRegular,
           ),
         ],

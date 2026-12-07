@@ -329,7 +329,7 @@ class _DocumentsDisbursementScreenState
               UploadRequirementCard(
                 title: 'Employer Certification *',
                 subtitle:
-                    'Required signed form. The employer certifies the borrower/co-maker signatures, employment and service, leave/charge/retirement status, loan standing, and net take-home pay. Upload a clear photo or PDF.',
+                    'Required signed form. The employer certifies the ${widget.flow?.requireCoMaker == false ? 'borrower signature' : 'borrower/co-maker signatures'}, employment and service, leave/charge/retirement status, loan standing, and net take-home pay. Upload a clear photo or PDF.',
                 isRequired: true,
                 fileName: _employerCertificationFileName,
                 document: _documents[LoanDocumentKind.employerCertification],
