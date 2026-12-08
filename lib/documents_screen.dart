@@ -214,6 +214,25 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
+  /// A reviewer asked for this file to be replaced and the application can
+  /// still accept a replacement.
+  bool canReplaceDocument(DocumentRow root) {
+    final application = root['loan_applications'] as Map? ?? {};
+    final review = root['review'] as DocumentRow?;
+    final applicationStatus = application['status']
+        ?.toString()
+        .trim()
+        .toLowerCase()
+        .replaceAll('_', ' ');
+    return review?['status'] == 'needs_replacement' &&
+        [
+          'pending',
+          'under review',
+          'returned',
+          'returned for requirements',
+        ].contains(applicationStatus);
+  }
+
   Widget submissionCard(DocumentRow root) {
     final application = Map<String, dynamic>.from(
       root['loan_applications'] as Map? ?? {},
@@ -226,19 +245,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         : review?['status'] == 'needs_replacement'
         ? 'Needs replacement'
         : 'To review';
-    final applicationStatus = application['status']
-        ?.toString()
-        .trim()
-        .toLowerCase()
-        .replaceAll('_', ' ');
-    final canReplace =
-        review?['status'] == 'needs_replacement' &&
-        [
-          'pending',
-          'under review',
-          'returned',
-          'returned for requirements',
-        ].contains(applicationStatus);
+    final canReplace = canReplaceDocument(root);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -479,6 +486,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   .contains(search),
         )
         .toList();
+    // Files a reviewer asked to replace come first, above older notices.
+    final toReplace = mine.where(canReplaceDocument).toList();
+    final otherSubmissions = mine
+        .where((row) => !canReplaceDocument(row))
+        .toList();
     final library = shared
         .where(
           (row) => '${row['title']} ${row['original_name']} ${row['category']}'
@@ -547,6 +559,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             padding: const EdgeInsets.all(12),
                             physics: const AlwaysScrollableScrollPhysics(),
                             children: [
+                              ...toReplace.map(submissionCard),
                               ...corrections
                                   .where(
                                     (item) =>
@@ -563,7 +576,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                   ),
                                 )
                               else
-                                ...mine.map(submissionCard),
+                                ...otherSubmissions.map(submissionCard),
                             ],
                           ),
                         ),
