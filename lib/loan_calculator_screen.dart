@@ -677,8 +677,9 @@ class LiveBreakdownCard extends StatelessWidget {
           const SizedBox(height: 12),
           BreakdownRow(
             label: 'Interest Rate',
-            value: LoanCalculatorService.formatPercentage(
+            value: LoanCalculatorService.formatTermInterestRate(
               computation.interestRate,
+              computation.paymentDates.length,
             ),
             isWhite: true,
           ),

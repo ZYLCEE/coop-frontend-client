@@ -164,7 +164,7 @@ class LoanAgreementPreview extends StatelessWidget {
             style: AppTheme.bodyRegular,
           ),
           Text(
-            'Interest rate: ${LoanCalculatorService.formatPercentage(snapshot.computation.interestRate)}',
+            'Interest rate: ${LoanCalculatorService.formatTermInterestRate(snapshot.computation.interestRate, snapshot.computation.paymentDates.length)}',
             style: AppTheme.bodyRegular,
           ),
           for (final (label, value) in [

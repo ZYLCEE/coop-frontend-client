@@ -383,6 +383,25 @@ class LoanCalculatorService {
         : '$percentage% / month diminishing balance';
   }
 
+  /// Total interest over the whole term as a percent of the principal.
+  /// With a monthly rate on a diminishing balance and equal principal
+  /// payments, this is monthly rate × (months + 1) ÷ 2 — e.g. 2%/month is
+  /// 13% over 12 months and 25% over 24 months.
+  static double termInterestPercent(double monthlyRate, int months) =>
+      months <= 0 ? 0 : monthlyRate * (months + 1) / 2;
+
+  /// The whole-term rate, e.g. "13% (2%/mo diminishing)" for 12 months.
+  static String formatTermInterestRate(double monthlyRate, int months) {
+    final total = termInterestPercent(monthlyRate, months);
+    final text = total % 1 == 0
+        ? total.toStringAsFixed(0)
+        : total
+              .toStringAsFixed(2)
+              .replaceFirst(RegExp(r'0+$'), '')
+              .replaceFirst(RegExp(r'\.$'), '');
+    return '$text% (${formatPercentage(monthlyRate, compact: true)} diminishing)';
+  }
+
   static String formatFeePercentage(double rate) {
     final percentage = rate % 1 == 0
         ? rate.toStringAsFixed(0)

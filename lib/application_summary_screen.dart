@@ -307,8 +307,11 @@ class LoanDetailsCard extends StatelessWidget {
           _buildInfoRow('Repayment Tenure', '$tenure months'),
           const Divider(color: Color(0xFFE6E6E6), thickness: 1),
           _buildInfoRow(
-            'Monthly Interest',
-            LoanCalculatorService.formatPercentage(computation.interestRate),
+            'Interest Rate',
+            LoanCalculatorService.formatTermInterestRate(
+              computation.interestRate,
+              computation.paymentDates.length,
+            ),
           ),
           const Divider(color: Color(0xFFE6E6E6), thickness: 1),
           _buildInfoRow(

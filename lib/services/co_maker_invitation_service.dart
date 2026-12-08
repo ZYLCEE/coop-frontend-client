@@ -51,8 +51,9 @@ class CoMakerInvitationService {
         'monthly_amortization': LoanCalculatorService.formatCurrency(
           snapshot.computation.monthlyAmortization,
         ),
-        'interest_rate': LoanCalculatorService.formatPercentage(
+        'interest_rate': LoanCalculatorService.formatTermInterestRate(
           snapshot.computation.interestRate,
+          snapshot.computation.paymentDates.length,
         ),
         'total_interest': LoanCalculatorService.formatCurrency(
           snapshot.computation.totalInterest,

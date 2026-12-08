@@ -213,6 +213,21 @@ void main() {
         LoanCalculatorService.formatPercentage(2),
         '2% / month diminishing balance',
       );
+      // Panel requirement: show the whole-term rate (months + 1)% for 2%/mo.
+      expect(
+        LoanCalculatorService.formatTermInterestRate(2, 12),
+        '13% (2%/mo diminishing)',
+      );
+      expect(
+        LoanCalculatorService.formatTermInterestRate(2, 24),
+        '25% (2%/mo diminishing)',
+      );
+      expect(LoanCalculatorService.termInterestPercent(2, 3), 4);
+      expect(LoanCalculatorService.termInterestPercent(2, 6), 7);
+      expect(
+        LoanCalculatorService.formatTermInterestRate(1.55, 12),
+        '10.08% (1.55%/mo diminishing)',
+      );
     },
   );
 
