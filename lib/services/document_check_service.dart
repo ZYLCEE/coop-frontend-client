@@ -50,6 +50,29 @@ class DocumentCheckService {
     return value == null || value.isEmpty ? 'http://localhost:3000' : value;
   }
 
+  /// Asks the admin server to check newly submitted documents now and, when
+  /// all are verified, forward the application to CRECOM. It does not wait
+  /// for the result and never fails the member's action; the admin server
+  /// also runs this when staff open Loan Applications and once a day.
+  static void startAutomatedVerification({SupabaseClient? supabase}) {
+    try {
+      final token = (supabase ?? Supabase.instance.client)
+          .auth
+          .currentSession
+          ?.accessToken;
+      if (token == null) return;
+      http
+          .post(
+            Uri.parse('$configuredBaseUrl/api/automation/run'),
+            headers: {'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(minutes: 5))
+          .then((_) {}, onError: (_) {});
+    } catch (_) {
+      // Verification still runs from the admin side.
+    }
+  }
+
   static const _checkedKinds = {
     LoanDocumentKind.validId: 'validId',
     LoanDocumentKind.payslip: 'payslip',

@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/loan_document.dart';
+import 'document_check_service.dart';
 
 typedef DocumentRow = Map<String, dynamic>;
 
@@ -155,6 +156,7 @@ class DocumentCenterService {
           'p_size_bytes': file.bytes.length,
         },
       );
+      DocumentCheckService.startAutomatedVerification(supabase: client);
     } catch (_) {
       // A lost response may follow a successful commit. Never remove a saved version.
       try {
@@ -197,6 +199,7 @@ class DocumentCenterService {
           },
         },
       );
+      DocumentCheckService.startAutomatedVerification(supabase: client);
     } on PostgrestException catch (error) {
       throw StateError(error.message);
     }
@@ -232,6 +235,7 @@ class DocumentCenterService {
           'p_size_bytes': file.bytes.length,
         },
       );
+      DocumentCheckService.startAutomatedVerification(supabase: client);
     } on PostgrestException catch (error) {
       throw StateError(error.message);
     }

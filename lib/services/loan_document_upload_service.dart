@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../loan_application_mode.dart';
 import '../models/loan_document.dart';
 import '../models/loan_consent_submission.dart';
+import 'document_check_service.dart';
 
 class LoanDocumentUploadService {
   LoanDocumentUploadService({SupabaseClient? client})
@@ -45,6 +46,8 @@ class LoanDocumentUploadService {
           'p_witness_names': consent.normalizedWitnessNames,
         },
       );
+      // Check the documents and forward to CRECOM without waiting here.
+      DocumentCheckService.startAutomatedVerification(supabase: _client);
     }
 
     final policy = await _client
